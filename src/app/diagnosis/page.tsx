@@ -17,6 +17,8 @@ import type {
   LifestyleInput,
 } from "@/lib/diagnosis/types";
 import { CONCERN_LABELS, NUTRIENTS } from "@/lib/diagnosis/nutrient-map";
+import { classifyConcerns, type ClassifiedConcern } from "@/lib/diagnosis/auto-classify";
+import { Textarea } from "@/components/ui/textarea";
 import { PRODUCTS } from "@/data/products";
 import { ProductCard } from "@/components/product-card";
 
@@ -30,11 +32,28 @@ export default function DiagnosisPage() {
     alcoholFrequency: "weekly",
     smoking: false,
   });
+  const [concernText, setConcernText] = useState<string>("");
+  const [classified, setClassified] = useState<ClassifiedConcern[]>([]);
   const [concerns, setConcerns] = useState<ConcernId[]>([]);
+  const [classifyError, setClassifyError] = useState<string | null>(null);
   const [result, setResult] = useState<DiagnosisResult | null>(null);
 
   const onToggleConcern = (id: ConcernId) => {
     setConcerns((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
+  };
+
+  const onClassify = () => {
+    setClassifyError(null);
+    if (concernText.trim().length < 4) {
+      setClassifyError("気になることを少しだけ詳しく書いてください（例: 最近髪のボリュームが気になる）");
+      return;
+    }
+    const found = classifyConcerns(concernText);
+    setClassified(found);
+    if (found.length === 0) {
+      setClassifyError("該当する悩みカテゴリが見つかりませんでした。下の一覧から直接選択してください。");
+    }
+    setConcerns(found.map((f) => f.concern));
   };
 
   const onSubmit = () => {
@@ -216,29 +235,71 @@ export default function DiagnosisPage() {
 
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>3. 気になる悩み（複数選択可・最大5つ）</CardTitle>
+          <CardTitle>3. 気になることを書いてみてください</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(Object.keys(CONCERN_LABELS) as ConcernId[]).map((id) => {
-              const checked = concerns.includes(id);
-              const disabled = !checked && concerns.length >= 5;
-              return (
-                <label
-                  key={id}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${
-                    disabled ? "opacity-50" : ""
-                  } ${checked ? "border-primary bg-primary/5" : ""}`}
-                >
-                  <Checkbox
-                    checked={checked}
-                    disabled={disabled}
-                    onCheckedChange={() => onToggleConcern(id)}
-                  />
-                  <span className="text-sm">{CONCERN_LABELS[id]}</span>
-                </label>
-              );
-            })}
+        <CardContent className="space-y-5">
+          <div>
+            <Label htmlFor="concern-text" className="mb-2 block">
+              ご自身の言葉でOKです（複数あればまとめて）
+            </Label>
+            <Textarea
+              id="concern-text"
+              value={concernText}
+              onChange={(e) => setConcernText(e.target.value)}
+              placeholder="例: 最近残業続きで肌の調子が悪い。会食も多くて翌日のだるさも気になる。"
+              rows={4}
+            />
+            <div className="mt-3 flex items-center gap-3">
+              <Button type="button" onClick={onClassify}>
+                文章から自動で振り分ける
+              </Button>
+              {classified.length > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {classified.length} 件のカテゴリを推定しました（下で確認・調整できます）
+                </span>
+              )}
+            </div>
+            {classifyError && (
+              <p className="mt-2 text-xs text-destructive">{classifyError}</p>
+            )}
+          </div>
+
+          <div>
+            <p className="mb-3 text-sm font-medium">推定された悩みカテゴリ（チェックを編集できます・最大5つ）</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(Object.keys(CONCERN_LABELS) as ConcernId[]).map((id) => {
+                const checked = concerns.includes(id);
+                const disabled = !checked && concerns.length >= 5;
+                const matchInfo = classified.find((c) => c.concern === id);
+                return (
+                  <label
+                    key={id}
+                    className={`flex cursor-pointer flex-col gap-1 rounded-lg border p-3 ${
+                      disabled ? "opacity-50" : ""
+                    } ${checked ? "border-primary bg-primary/5" : ""}`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Checkbox
+                        checked={checked}
+                        disabled={disabled}
+                        onCheckedChange={() => onToggleConcern(id)}
+                      />
+                      <span className="text-sm">{CONCERN_LABELS[id]}</span>
+                      {matchInfo && (
+                        <Badge variant="secondary" className="ml-auto">
+                          自動検出
+                        </Badge>
+                      )}
+                    </span>
+                    {matchInfo && matchInfo.matchedKeywords.length > 0 && (
+                      <span className="ml-7 text-xs text-muted-foreground">
+                        マッチ: {matchInfo.matchedKeywords.slice(0, 3).join(" / ")}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>
