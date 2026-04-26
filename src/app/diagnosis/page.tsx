@@ -17,6 +17,8 @@ import type {
   LifestyleInput,
 } from "@/lib/diagnosis/types";
 import { CONCERN_LABELS, NUTRIENTS } from "@/lib/diagnosis/nutrient-map";
+import { PRODUCTS } from "@/data/products";
+import { ProductCard } from "@/components/product-card";
 
 export default function DiagnosisPage() {
   const [gender, setGender] = useState<Gender>("male");
@@ -38,7 +40,7 @@ export default function DiagnosisPage() {
   const onSubmit = () => {
     if (concerns.length === 0) return;
     const input: DiagnosisInput = { gender, age, lifestyle, concerns };
-    setResult(diagnose(input, []));
+    setResult(diagnose(input, PRODUCTS));
   };
 
   if (result) {
@@ -69,6 +71,25 @@ export default function DiagnosisPage() {
             ))}
           </CardContent>
         </Card>
+
+        {result.recommendedProducts.length > 0 && (
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle>あなたへのおすすめサプリ組合せ</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              {result.recommendedProducts.map((rp, i) => (
+                <ProductCard
+                  key={rp.product.id}
+                  product={rp.product}
+                  matchedNutrients={rp.matchedNutrients}
+                  rank={i + 1}
+                />
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
         <p className="mt-6 text-xs text-muted-foreground">
           ※ 本診断結果は厚生労働省「日本人の食事摂取基準」等の公開データに基づく一般的な情報提供であり、
           特定の効能効果を保証するものではありません。気になる症状がある場合は医療機関にご相談ください。
